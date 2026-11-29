@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/signal"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/opencontainers/go-digest"
@@ -171,7 +170,7 @@ func signRemote(ctx context.Context, signer *trust.Signer, ref, d string, plainH
 }
 
 func printSigned(stdout io.Writer, res *api.AttachResponse, who string) {
-	fmt.Fprintf(stdout, "Signed %s as %s (signature %s)\n", res.Ref, who, res.Signature)
+	printDone(stdout, "Signed", "%s as %s (signature %s)", res.Ref, who, res.Signature)
 }
 
 func runSign(args []string, stdout, stderr io.Writer) int {
@@ -195,17 +194,17 @@ func runSign(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	signer, err := sf.signer(ctx, stderr)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk sign: %v\n", err)
+		printErr(stderr, "sign", err)
 		return 1
 	}
 	target, err := client().Resolve(ctx, api.ResolveRequest{Ref: pos[0], PlainHTTP: *plain})
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk sign: %v\n", err)
+		printErr(stderr, "sign", err)
 		return 1
 	}
 	res, err := signRemote(ctx, signer, pos[0], target.Digest, *plain)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk sign: %v\n", err)
+		printErr(stderr, "sign", err)
 		return 1
 	}
 	printSigned(stdout, res, signer.Who)
@@ -236,18 +235,18 @@ func runVerify(args []string, stdout, stderr io.Writer) int {
 	}
 	req := api.VerifyRequest{Ref: pos[0], PlainHTTP: *plain}
 	if req.Keys, err = readKeys(keys); err != nil {
-		fmt.Fprintf(stderr, "wpk verify: %v\n", err)
+		printErr(stderr, "verify", err)
 		return 1
 	}
 	if req.Identities, err = identities(subjects, subjectRes, *issuer, *issuerRe); err != nil {
-		fmt.Fprintf(stderr, "wpk verify: %v\n", err)
+		printErr(stderr, "verify", err)
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	res, err := client().Verify(ctx, req)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk verify: %v\n", err)
+		printErr(stderr, "verify", err)
 		return 1
 	}
 	at := res.Ref
@@ -256,11 +255,11 @@ func runVerify(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case res.Signer != "":
-		fmt.Fprintf(stdout, "Verified %s: signed by %s", at, res.Signer)
+		rule := ""
 		if res.Rule != "" {
-			fmt.Fprintf(stdout, " (trust rule %s)", res.Rule)
+			rule = " (trust rule " + res.Rule + ")"
 		}
-		fmt.Fprintln(stdout)
+		printDone(stdout, "Verified", "%s: signed by %s%s", at, res.Signer, rule)
 	default:
 		rule := "no trust rule matches it"
 		if res.Rule != "" {
@@ -331,24 +330,24 @@ func runKeygen(args []string, stdout, stderr io.Writer) int {
 	}
 	pw, err := readPassword(stderr, "Password for the new key: ", true)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk keygen: %v\n", err)
+		printErr(stderr, "keygen", err)
 		return 1
 	}
 	priv, pub, err := trust.GenerateKeyPair(pw)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk keygen: %v\n", err)
+		printErr(stderr, "keygen", err)
 		return 1
 	}
 	if err := writeNew(keyPath, priv, 0o600); err != nil {
-		fmt.Fprintf(stderr, "wpk keygen: %v\n", err)
+		printErr(stderr, "keygen", err)
 		return 1
 	}
 	if err := writeNew(pubPath, pub, 0o644); err != nil {
-		fmt.Fprintf(stderr, "wpk keygen: %v\n", err)
+		printErr(stderr, "keygen", err)
 		return 1
 	}
 	pk, _ := trust.ParsePublicKey(pub)
-	fmt.Fprintf(stdout, "Wrote %s (private) and %s (public), key %s\n", keyPath, pubPath, trust.Fingerprint(pk))
+	printDone(stdout, "Wrote", "%s (private) and %s (public), key %s", keyPath, pubPath, trust.Fingerprint(pk))
 	return 0
 }
 
@@ -399,14 +398,14 @@ every image. Without a matching rule, wpkd pulls the image.`)
 func trustList(stdout, stderr io.Writer) int {
 	p, err := client().Trust(context.Background())
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 1
 	}
 	if len(p.Rules) == 0 {
 		fmt.Fprintln(stdout, "No trust rules: wpk pull takes every image, signed or not. Require signatures with wpk trust set.")
 		return 0
 	}
-	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	tw := newTable(stdout)
 	fmt.Fprintln(tw, "SCOPE\tACTION\tSIGNERS")
 	for _, r := range p.Rules {
 		var signers []string
@@ -445,11 +444,11 @@ func trustSet(args []string, stdout, stderr io.Writer) int {
 	}
 	rule := api.TrustRule{Scope: pos[0]}
 	if rule.Keys, err = readKeys(keys); err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 1
 	}
 	if rule.Identities, err = identities(subjects, subjectRes, *issuer, *issuerRe); err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 2
 	}
 	signed := len(rule.Keys)+len(rule.Identities) > 0
@@ -466,14 +465,14 @@ func trustSet(args []string, stdout, stderr io.Writer) int {
 	}
 	scope, err := trust.NormalizeScope(rule.Scope)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 2
 	}
 	rule.Scope = scope
 	ctx := context.Background()
 	p, err := client().Trust(ctx)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 1
 	}
 	replaced := false
@@ -486,23 +485,23 @@ func trustSet(args []string, stdout, stderr io.Writer) int {
 		p.Rules = append(p.Rules, rule)
 	}
 	if _, err := client().SetTrust(ctx, *p); err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Trust rule for %s: %s\n", scope, rule.Action)
+	printDone(stdout, "Trust rule", "for %s: %s", scope, rule.Action)
 	return 0
 }
 
 func trustRemove(scope string, stdout, stderr io.Writer) int {
 	norm, err := trust.NormalizeScope(scope)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 2
 	}
 	ctx := context.Background()
 	p, err := client().Trust(ctx)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 1
 	}
 	kept := p.Rules[:0]
@@ -517,10 +516,10 @@ func trustRemove(scope string, stdout, stderr io.Writer) int {
 	}
 	p.Rules = kept
 	if _, err := client().SetTrust(ctx, *p); err != nil {
-		fmt.Fprintf(stderr, "wpk trust: %v\n", err)
+		printErr(stderr, "trust", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Removed the trust rule for %s\n", norm)
+	printDone(stdout, "Removed", "the trust rule for %s", norm)
 	return 0
 }
 

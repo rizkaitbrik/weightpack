@@ -16,11 +16,11 @@ func runRm(args []string, stdout, stderr io.Writer) int {
 	}
 	res, err := client().Rm(context.Background(), api.RmRequest{Refs: args})
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk rm: %v\n", err)
+		printErr(stderr, "rm", err)
 		return 1
 	}
 	for _, r := range res.Removed {
-		fmt.Fprintf(stdout, "Untagged %s\n", r)
+		printDone(stdout, "Untagged", "%s", r)
 	}
 	return 0
 }
@@ -39,7 +39,7 @@ func runPrune(args []string, stdout, stderr io.Writer) int {
 	}
 	res, err := client().Prune(context.Background(), api.PruneRequest{DryRun: *dry, Downloads: *downloads})
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk prune: %v\n", err)
+		printErr(stderr, "prune", err)
 		return 1
 	}
 	verb := "Removed"

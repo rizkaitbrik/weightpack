@@ -38,13 +38,13 @@ func runSquash(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	res, err := client().Squash(ctx, api.SquashRequest{Ref: pos[0], Expert: *expert, Tags: tags}, printEvent(stdout, stderr))
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk squash: %v\n", err)
+		printErr(stderr, "squash", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Squashed into %s: %d blobs, %s (%s new)\n",
+	printDone(stdout, "Squashed into", "%s: %d blobs, %s (%s new)",
 		res.Manifest.Digest, res.Blobs, api.FormatSize(res.Size), api.FormatSize(res.NewBytes))
 	for _, t := range res.Tags {
-		fmt.Fprintf(stdout, "Tagged %s\n", t)
+		printDone(stdout, "Tagged", "%s", t)
 	}
 	return 0
 }

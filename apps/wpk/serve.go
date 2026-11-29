@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/rizkaitbrik/weightpack/libs/go/api"
@@ -39,22 +38,23 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	c, err := client().Run(ctx, api.RunRequest{Ref: pos[0], Name: *name, Engine: *engine, Device: *device}, printEvent(stdout, stderr))
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk run: %v\n", err)
+		printErr(stderr, "run", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Running %s on the %s engine (%s)\n", c.Name, c.Engine, c.Device)
+	s := styleOf(stdout)
+	printDone(stdout, "Running", "%s on the %s engine (%s)", c.Name, c.Engine, c.Device)
 	if c.Endpoint != "" {
-		fmt.Fprintf(stdout, "  endpoint  %s\n", c.Endpoint)
+		fmt.Fprintf(stdout, "  %s  %s\n", s.gray("endpoint"), s.accent(c.Endpoint))
 	}
 	for _, m := range c.Models {
 		if m == c.Name && c.Router != "" {
-			fmt.Fprintf(stdout, "  model     %s  (routes each token across the experts: %s)\n", m, c.Router)
+			fmt.Fprintf(stdout, "  %s     %s  (routes each token across the experts: %s)\n", s.gray("model"), s.bold(m), c.Router)
 			continue
 		}
-		fmt.Fprintf(stdout, "  model     %s\n", m)
+		fmt.Fprintf(stdout, "  %s     %s\n", s.gray("model"), s.bold(m))
 	}
 	if c.Endpoint != "" && len(c.Models) > 0 {
-		fmt.Fprintf(stdout, "\nTry it:\n  curl %s/chat/completions -H 'Content-Type: application/json' \\\n    -d '{\"model\": %q, \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]}'\n", c.Endpoint, c.Models[0])
+		fmt.Fprintf(stdout, "\n%s\n  curl %s/chat/completions -H 'Content-Type: application/json' \\\n    -d '{\"model\": %q, \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]}'\n", s.bold("Try it:"), c.Endpoint, c.Models[0])
 	}
 	return 0
 }
@@ -70,10 +70,10 @@ func runPs(args []string, stdout, stderr io.Writer) int {
 	}
 	cs, err := client().Containers(context.Background())
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk ps: %v\n", err)
+		printErr(stderr, "ps", err)
 		return 1
 	}
-	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	tw := newTable(stdout)
 	fmt.Fprintln(tw, "NAME\tIMAGE\tMODELS\tENGINE\tDEVICE\tSTATUS\tUP")
 	for _, c := range cs {
 		status := c.Status
@@ -94,11 +94,11 @@ func runStop(args []string, stdout, stderr io.Writer) int {
 	}
 	res, err := client().Stop(context.Background(), api.StopRequest{Names: args})
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk stop: %v\n", err)
+		printErr(stderr, "stop", err)
 		return 1
 	}
 	for _, n := range res.Stopped {
-		fmt.Fprintf(stdout, "Stopped %s\n", n)
+		printDone(stdout, "Stopped", "%s", n)
 	}
 	return 0
 }
@@ -123,12 +123,12 @@ func runLogs(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	rc, err := client().Logs(ctx, pos[0], *follow)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk logs: %v\n", err)
+		printErr(stderr, "logs", err)
 		return 1
 	}
 	defer rc.Close()
 	if _, err := io.Copy(stdout, rc); err != nil && ctx.Err() == nil {
-		fmt.Fprintf(stderr, "wpk logs: %v\n", err)
+		printErr(stderr, "logs", err)
 		return 1
 	}
 	return 0

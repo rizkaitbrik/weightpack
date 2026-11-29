@@ -44,7 +44,7 @@ DIR/Weightfile, from which wpk build rebuilds the same image.`)
 	}
 	dir, err := filepath.Abs(*out)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk export: %v\n", err)
+		printErr(stderr, "export", err)
 		return 1
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -52,10 +52,10 @@ DIR/Weightfile, from which wpk build rebuilds the same image.`)
 	req := api.ExportRequest{Ref: pos[0], Dir: dir, Format: *format, MaxShardSize: size}
 	res, err := client().Export(ctx, req, printEvent(stdout, stderr))
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk export: %v\n", err)
+		printErr(stderr, "export", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Exported %s to %s: %d files, %s\n", pos[0], res.Dir, res.Files, api.FormatSize(res.Bytes))
+	printDone(stdout, "Exported", "%s to %s: %d files, %s", pos[0], res.Dir, res.Files, api.FormatSize(res.Bytes))
 	return 0
 }
 

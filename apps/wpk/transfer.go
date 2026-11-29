@@ -39,16 +39,16 @@ func runPush(args []string, stdout, stderr io.Writer) int {
 	var signer *trust.Signer
 	if *sign {
 		if signer, err = sf.signer(ctx, stderr); err != nil {
-			fmt.Fprintf(stderr, "wpk push: %v\n", err)
+			printErr(stderr, "push", err)
 			return 1
 		}
 	}
 	res, err := client().Push(ctx, api.PushRequest{Ref: pos[0], PlainHTTP: *plain}, printEvent(stdout, stderr))
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk push: %v\n", err)
+		printErr(stderr, "push", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Pushed %s (%s): sent %d of %d blobs, %s of %s\n", res.Ref, res.Digest,
+	printDone(stdout, "Pushed", "%s (%s): sent %d of %d blobs, %s of %s", res.Ref, res.Digest,
 		res.Moved, res.Blobs, api.FormatSize(res.MovedBytes), api.FormatSize(res.Size))
 	if signer != nil {
 		signed, err := signRemote(ctx, signer, res.Ref, res.Digest, *plain)
@@ -82,16 +82,16 @@ func runPull(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	res, err := client().Pull(ctx, api.PullRequest{Ref: pos[0], PlainHTTP: *plain, Exact: *exact}, printEvent(stdout, stderr))
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk pull: %v\n", err)
+		printErr(stderr, "pull", err)
 		return 1
 	}
 	if res.Verified != "" {
-		fmt.Fprintf(stdout, "Verified %s: signed by %s\n", res.Digest, res.Verified)
+		printDone(stdout, "Verified", "%s: signed by %s", res.Digest, res.Verified)
 	}
-	fmt.Fprintf(stdout, "Pulled %s: fetched %d of %d blobs, %s of %s\n", res.Digest,
+	printDone(stdout, "Pulled", "%s: fetched %d of %d blobs, %s of %s", res.Digest,
 		res.Moved, res.Blobs, api.FormatSize(res.MovedBytes), api.FormatSize(res.Size))
 	if res.Tag != "" {
-		fmt.Fprintf(stdout, "Tagged %s\n", res.Tag)
+		printDone(stdout, "Tagged", "%s", res.Tag)
 	}
 	return 0
 }
@@ -103,20 +103,25 @@ func runTag(args []string, stdout, stderr io.Writer) int {
 	}
 	res, err := client().Tag(context.Background(), api.TagRequest{Source: args[0], Target: args[1]})
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk tag: %v\n", err)
+		printErr(stderr, "tag", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Tagged %s (%s)\n", res.Ref, res.Digest)
+	printDone(stdout, "Tagged", "%s (%s)", res.Ref, res.Digest)
 	return 0
 }
 
 // printEvent prints progress lines to stdout and warnings to stderr.
 func printEvent(stdout, stderr io.Writer) func(api.Event) {
+	out, errs := styleOf(stdout), styleOf(stderr)
 	return func(e api.Event) {
 		if e.Warning {
-			fmt.Fprintf(stderr, "warning: %s: %s\n", e.Step, e.Message)
+			fmt.Fprintf(stderr, "%s %s: %s\n", errs.yellow("warning:"), e.Step, e.Message)
 			return
 		}
-		fmt.Fprintf(stdout, "%-18s %s\n", e.Step, e.Message)
+		if !out.on {
+			fmt.Fprintf(stdout, "%-18s %s\n", e.Step, e.Message)
+			return
+		}
+		fmt.Fprintf(stdout, "%s %s %s\n", out.accent("▸"), out.bold(fmt.Sprintf("%-18s", e.Step)), e.Message)
 	}
 }

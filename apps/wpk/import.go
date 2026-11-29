@@ -43,27 +43,27 @@ same as building:
 	}
 	src, err := filepath.Abs(pos[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk import: %v\n", err)
+		printErr(stderr, "import", err)
 		return 1
 	}
 	from := *parent
 	if info, err := os.Stat(from); err == nil && info.IsDir() {
 		if from, err = filepath.Abs(from); err != nil {
-			fmt.Fprintf(stderr, "wpk import: %v\n", err)
+			printErr(stderr, "import", err)
 			return 1
 		}
 	}
 
 	dir, err := os.MkdirTemp("", "wpk-import-")
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk import: %v\n", err)
+		printErr(stderr, "import", err)
 		return 1
 	}
 	defer os.RemoveAll(dir)
 	wf := filepath.Join(dir, "Weightfile")
 	body := fmt.Sprintf("FROM %s\nLAYER %s %s codec=xor\n", weightfileValue(from), *id, weightfileValue(src))
 	if err := os.WriteFile(wf, []byte(body), 0o600); err != nil {
-		fmt.Fprintf(stderr, "wpk import: %v\n", err)
+		printErr(stderr, "import", err)
 		return 1
 	}
 
@@ -74,10 +74,10 @@ same as building:
 		fmt.Fprintf(stderr, "wpk import: %s\n", strings.ReplaceAll(err.Error(), wf+":2: ", ""))
 		return 1
 	}
-	fmt.Fprintf(stdout, "Imported %s as %s: %d blobs, %s (%s new)\n",
+	printDone(stdout, "Imported", "%s as %s: %d blobs, %s (%s new)",
 		pos[0], res.Manifest.Digest, res.Blobs, api.FormatSize(res.Size), api.FormatSize(res.NewBytes))
 	for _, t := range res.Tags {
-		fmt.Fprintf(stdout, "Tagged %s\n", t)
+		printDone(stdout, "Tagged", "%s", t)
 	}
 	return 0
 }
