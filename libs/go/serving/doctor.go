@@ -110,6 +110,10 @@ func (rt *Runtime) checkVLLM(ctx context.Context, device string) api.Check {
 		c.Status, c.Detail = api.CheckSkip, "serves on NVIDIA GPUs only; "+device+" uses the reference engine"
 		return c
 	}
+	if goruntime.GOOS == "windows" {
+		c.Status, c.Detail = api.CheckSkip, "does not run on Windows; cuda uses the reference engine"
+		return c
+	}
 	cmd := rt.cfg.Engines[EngineVLLM]
 	if _, err := exec.LookPath(cmd[0]); err != nil {
 		c.Status = api.CheckWarn

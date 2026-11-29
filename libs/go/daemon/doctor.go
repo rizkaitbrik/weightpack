@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/rizkaitbrik/weightpack/libs/go/api"
@@ -62,12 +61,11 @@ func (s *server) checkWorker(ctx context.Context) api.Check {
 func (s *server) checkStore() api.Check {
 	used := dirSize(filepath.Join(s.store.Root(), "blobs"))
 	c := api.Check{Name: "store", Status: api.CheckOK}
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(s.store.Root(), &st); err != nil {
+	free, err := freeSpace(s.store.Root())
+	if err != nil {
 		c.Detail = fmt.Sprintf("%s of blobs; free space unknown: %v", api.FormatSize(used), err)
 		return c
 	}
-	free := int64(st.Bavail) * int64(st.Bsize)
 	c.Detail = fmt.Sprintf("%s of blobs; %s free", api.FormatSize(used), api.FormatSize(free))
 	if free < lowDisk {
 		c.Status = api.CheckWarn

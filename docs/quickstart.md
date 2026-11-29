@@ -12,6 +12,8 @@ curl -fsSL https://raw.githubusercontent.com/rizkaitbrik/weightpack/main/scripts
 
 The script puts `wpk` and `wpkd` in `~/.local/bin` (`WPK_INSTALL_DIR` changes that), and installs `weightpack-worker[serve]`, the build worker and the reference engine, with `uv tool install`. It checks every download against the release's `checksums.txt`. `WPK_VERSION=0.2.0` pins a release, and `WPK_SERVICE=1` also runs step 2's `wpk service install`.
 
+On Windows (x64), run the release's `weightpack_<version>_windows_amd64_setup.exe`. It installs for your user without administrator rights: `wpk` and `wpkd` on your `PATH`, the worker and engine with uv (torch with CUDA when it finds an NVIDIA GPU), and step 2's logon task. `irm https://raw.githubusercontent.com/rizkaitbrik/weightpack/main/scripts/install.ps1 | iex` does the same from PowerShell, with the same variables.
+
 Or build from source, with Go 1.27+ and uv:
 
 ```bash
@@ -40,7 +42,7 @@ uv tool install vllm --with "weightpack-vllm @ git+https://github.com/rizkaitbri
 ## 2. Start the daemon
 
 ```bash
-wpk service install    # a launchd agent on macOS, a systemd user unit on Linux
+wpk service install    # a launchd agent on macOS, a systemd user unit on Linux, a logon task on Windows
 wpk doctor
 ```
 
@@ -163,6 +165,7 @@ wpk service uninstall     # stops wpkd; the store stays in ~/.weightpack
 | --- | --- | --- | --- |
 | Mac with Apple Silicon | `mps` | Reference engine (transformers + PEFT on Metal) | macOS 14 or later |
 | Linux with an NVIDIA GPU | `cuda` | vLLM if installed, else the reference engine | `uv tool install vllm` with the `weightpack-vllm` plugin (step 1) for token routing; the `serve` extra brings CUDA torch |
+| Windows PC (x64) | `cuda` or `cpu` | Reference engine | vLLM does not run on Windows; the installer picks CUDA torch for NVIDIA GPUs |
 | Anything else | `cpu` | Reference engine | Fine for small models and tests |
 
 `wpkd` picks the device itself. `wpk run --device cpu` or `--engine reference` overrides it for one container, and `wpkd --device` sets the default. vLLM claims 90% of GPU memory, so to serve two different bases on one GPU, give each a share: `wpkd --engine-vllm "vllm serve --gpu-memory-utilization 0.45"`.

@@ -61,7 +61,7 @@ func commands() map[string]command {
 		"stop":     {"Serve", "Stop containers", runStop},
 		"logs":     {"Serve", "Print a container's engine log", runLogs},
 		"doctor":   {"System", "Check that wpkd, the worker, the device and the engines work", runDoctor},
-		"service":  {"System", "Install wpkd as a login service (launchd or systemd)", runService},
+		"service":  {"System", "Install wpkd as a login service (launchd, systemd or Task Scheduler)", runService},
 		"version":  {"System", "Print the wpk version", runVersion},
 	}
 	for name, summary := range planned {

@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	goruntime "runtime"
 	"time"
@@ -22,11 +23,26 @@ var serviceManager = func() (service.Manager, error) {
 		return service.Manager{}, err
 	}
 	return service.Manager{
-		OS: goruntime.GOOS, Home: home, UID: os.Getuid(),
+		OS: goruntime.GOOS, Home: home, UID: os.Getuid(), User: currentUser(),
 		Run: func(name string, args ...string) ([]byte, error) {
 			return exec.Command(name, args...).CombinedOutput()
 		},
 	}, nil
+}
+
+// currentUser is this account as DOMAIN\name, which Windows tasks need.
+func currentUser() string {
+	if u, err := user.Current(); err == nil {
+		return u.Username
+	}
+	return ""
+}
+
+func exeSuffix() string {
+	if goruntime.GOOS == "windows" {
+		return ".exe"
+	}
+	return ""
 }
 
 // serviceEnv lists the variables a service keeps from the installing shell:
@@ -39,7 +55,8 @@ func runService(args []string, stdout, stderr io.Writer) int {
 	usage := func() {
 		fmt.Fprintln(stderr, "usage: wpk service install [flags] | uninstall | status\n\n"+
 			"Runs wpkd as a login service (a launchd agent on macOS, a systemd user unit\n"+
-			"on Linux) that starts at login and restarts if it dies.")
+			"on Linux, a scheduled task on Windows) that starts at login and restarts\n"+
+			"if it dies.")
 	}
 	if len(args) == 0 {
 		usage()
@@ -100,7 +117,7 @@ func serviceInstall(m service.Manager, args []string, stdout, stderr io.Writer) 
 	bin := *wpkd
 	if bin == "" {
 		if self, err := os.Executable(); err == nil {
-			if p := filepath.Join(filepath.Dir(self), "wpkd"); isFile(p) {
+			if p := filepath.Join(filepath.Dir(self), "wpkd"+exeSuffix()); isFile(p) {
 				bin = p
 			}
 		}

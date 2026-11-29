@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 
 	"github.com/rizkaitbrik/weightpack/libs/go/api"
 	"github.com/rizkaitbrik/weightpack/libs/go/trust"
@@ -122,6 +123,22 @@ func printEvent(stdout, stderr io.Writer) func(api.Event) {
 			fmt.Fprintf(stdout, "%-18s %s\n", e.Step, e.Message)
 			return
 		}
-		fmt.Fprintf(stdout, "%s %s %s\n", out.accent("▸"), out.bold(fmt.Sprintf("%-18s", e.Step)), e.Message)
+		fmt.Fprintf(stdout, "%s %s %s\n", out.accent("▸"), out.bold(fmt.Sprintf("%-18s", shortStep(e.Step))), e.Message)
 	}
+}
+
+// shortStep drops a pinned revision from a step's source ("FROM
+// hf://org/model\@<sha>") on a terminal: the step's first line already
+// names the commit.
+func shortStep(step string) string {
+	i := strings.LastIndex(step, "@")
+	if i < 0 || len(step)-i-1 < 12 {
+		return step
+	}
+	for _, r := range step[i+1:] {
+		if !strings.ContainsRune("0123456789abcdef", r) {
+			return step
+		}
+	}
+	return step[:i]
 }

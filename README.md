@@ -200,7 +200,7 @@ Method and caveats are in the [design doc](docs/design.md).
 
 ## <img src="assets/brand/icons/terminal.svg" width="24" height="24" alt=""> Getting started
 
-**Install** (macOS on Apple Silicon, Linux), then see the [quickstart](docs/quickstart.md):
+**Install**, then see the [quickstart](docs/quickstart.md). On macOS (Apple Silicon) or Linux:
 
 ```bash
 curl -fsSL \
@@ -208,6 +208,14 @@ curl -fsSL \
   | sh
 wpk service install && wpk doctor
 ```
+
+On Windows, run `weightpack_<version>_windows_amd64_setup.exe` from the [latest release](https://github.com/rizkaitbrik/weightpack/releases/latest), or in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/rizkaitbrik/weightpack/main/scripts/install.ps1 | iex
+```
+
+<p align="center"><img src="assets/cli.png" width="760" alt="wpk help, version, validate and doctor in a terminal"></p>
 
 **Use:**
 
