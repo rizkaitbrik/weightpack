@@ -27,8 +27,8 @@ var serviceManager = func() (service.Manager, error) {
 		Run: func(name string, args ...string) ([]byte, error) {
 			// Windows' own tools by path: an installer may run wpk with a
 			// PATH that lacks System32.
-			if goruntime.GOOS == "windows" && name == "schtasks" {
-				name = filepath.Join(os.Getenv("SystemRoot"), "System32", "schtasks.exe")
+			if goruntime.GOOS == "windows" && (name == "schtasks" || name == "taskkill") {
+				name = filepath.Join(os.Getenv("SystemRoot"), "System32", name+".exe")
 			}
 			return exec.Command(name, args...).CombinedOutput()
 		},

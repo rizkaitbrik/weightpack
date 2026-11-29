@@ -191,7 +191,7 @@ func (m Manager) Install(s Spec) (string, error) {
 		}
 	case "windows":
 		// End a running wpkd first, so a reinstall takes the new arguments.
-		_, _ = m.Run("schtasks", "/End", "/TN", Task)
+		m.endTask()
 		for _, args := range [][]string{{"/Create", "/F", "/TN", Task, "/XML", p}, {"/Run", "/TN", Task}} {
 			if out, err := m.Run("schtasks", args...); err != nil {
 				return p, fmt.Errorf("schtasks %s: %v: %s", args[0], err, strings.TrimSpace(string(out)))
@@ -213,7 +213,7 @@ func (m Manager) Uninstall() (string, error) {
 	case "linux":
 		_, _ = m.Run("systemctl", "--user", "disable", "--now", Unit)
 	case "windows":
-		_, _ = m.Run("schtasks", "/End", "/TN", Task)
+		m.endTask()
 		_, _ = m.Run("schtasks", "/Delete", "/F", "/TN", Task)
 	}
 	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {

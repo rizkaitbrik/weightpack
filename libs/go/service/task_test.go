@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +33,7 @@ func TestScheduledTask(t *testing.T) {
 	}}
 	m := Manager{OS: "windows", Home: home, User: `DESKTOP\ada`, Run: rec.run}
 	spec := specIn(home)
+	spec.Wpkd = filepath.Join(home, "wpk bin", "wpkd.exe")
 	unit, err := m.Render(spec)
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +48,7 @@ func TestScheduledTask(t *testing.T) {
 	if err := d.Decode(&task); err != nil {
 		t.Fatalf("task XML: %v\n%s", err, unit)
 	}
-	wantArgs := `--headless /opt/wpk/bin/wpkd --worker "uv run --project /src/my project/python/worker weightpack-worker" --gateway 127.0.0.1:8090 --log ` + spec.Log
+	wantArgs := `--headless ` + windowsQuote(spec.Wpkd) + ` --worker "uv run --project /src/my project/python/worker weightpack-worker" --gateway 127.0.0.1:8090 --log ` + windowsQuote(spec.Log)
 	if task.UserID != `DESKTOP\ada` || task.Command != "conhost.exe" || task.Args != wantArgs {
 		t.Fatalf("task = %+v\nwant args %s", task, wantArgs)
 	}
@@ -64,6 +66,7 @@ func TestScheduledTask(t *testing.T) {
 	}
 	want := []string{
 		"schtasks /End /TN " + Task,
+		"taskkill /F /T /IM wpkd.exe",
 		"schtasks /Create /F /TN " + Task + " /XML " + p,
 		"schtasks /Run /TN " + Task,
 	}
@@ -82,7 +85,7 @@ func TestScheduledTask(t *testing.T) {
 	if _, err := os.Stat(p); !os.IsNotExist(err) {
 		t.Fatalf("task file still there: %v", err)
 	}
-	want = []string{"schtasks /End /TN " + Task, "schtasks /Delete /F /TN " + Task}
+	want = []string{"schtasks /End /TN " + Task, "taskkill /F /T /IM wpkd.exe", "schtasks /Delete /F /TN " + Task}
 	if !slices.Equal(rec.lines(), want) {
 		t.Fatalf("uninstall ran %q, want %q", rec.lines(), want)
 	}

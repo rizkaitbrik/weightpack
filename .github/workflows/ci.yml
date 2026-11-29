@@ -122,4 +122,5 @@ jobs:
           if (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains "$dir\bin") { "PATH still has $dir\bin"; exit 1 }
           schtasks /Query /TN 'Weightpack\wpkd' 2>$null
           if ($LASTEXITCODE -eq 0) { "the wpkd task is still there"; exit 1 }
+          if (Get-Process wpkd -ErrorAction SilentlyContinue) { "wpkd still runs"; exit 1 }
           exit 0

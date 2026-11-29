@@ -97,3 +97,10 @@ func utf16File(text []byte) []byte {
 	}
 	return out
 }
+
+// endTask stops the task's wpkd. Ending the task stops only conhost, so
+// wpkd and the worker and engines under it are ended too.
+func (m Manager) endTask() {
+	_, _ = m.Run("schtasks", "/End", "/TN", Task)
+	_, _ = m.Run("taskkill", "/F", "/T", "/IM", "wpkd.exe")
+}
