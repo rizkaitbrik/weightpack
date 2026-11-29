@@ -125,18 +125,21 @@ done:
 SectionEnd
 
 Section "Start wpkd at logon" SecService
-  ; This process's PATH predates the worker install: add uv's tool directory.
+  ; This process's PATH predates the worker install, so put uv's tool
+  ; directory first. cmd extends PATH itself: NSIS strings stop at 1024
+  ; characters, which would cut a long PATH short.
+  StrCpy $1 ""
   nsExec::ExecToStack 'uv tool dir --bin'
   Pop $0
   Pop $1
   ${If} $0 == 0
     ${WordReplace} "$1" "$\r" "" "+" $1
     ${WordReplace} "$1" "$\n" "" "+" $1
-    ReadEnvStr $2 PATH
-    System::Call 'Kernel32::SetEnvironmentVariable(t "PATH", t "$1;$2")i'
+  ${Else}
+    StrCpy $1 ""
   ${EndIf}
   DetailPrint "Installing the wpkd logon task"
-  nsExec::ExecToLog '"$INSTDIR\bin\wpk.exe" service install --wpkd "$INSTDIR\bin\wpkd.exe"'
+  nsExec::ExecToLog '"$SYSDIR\cmd.exe" /d /c "set "PATH=$1;%PATH%" && "$INSTDIR\bin\wpk.exe" service install --wpkd "$INSTDIR\bin\wpkd.exe""'
   Pop $0
   ${If} $0 != 0
     DetailPrint "wpk service install failed ($0); start wpkd later with: wpk service install"

@@ -101,6 +101,8 @@ jobs:
             # The silent installer hides why; run the step again to show it.
             $env:Path = "$(& uv tool dir --bin);$env:Path"
             & $wpk service install --wpkd "$env:LOCALAPPDATA\Programs\Weightpack\bin\wpkd.exe"
+            "the installer did not register the wpkd task"
+            exit 1
           }
           for ($i = 0; $i -lt 24; $i++) {
             & $wpk doctor
