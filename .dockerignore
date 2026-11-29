@@ -1,11 +1,15 @@
-# Only go.mod, go.sum, apps/, libs/ and python/worker/ go into the images.
+# Only go.mod, go.sum, apps/, libs/, python/worker/ and python/vllm-plugin/
+# go into the images.
 *
 !go.mod
 !go.sum
 !apps/
 !libs/
 !python/worker/
+!python/vllm-plugin/
 python/worker/.venv/
 python/worker/dist/
+python/vllm-plugin/.venv/
+python/vllm-plugin/dist/
 **/__pycache__/
 **/*_test.go
