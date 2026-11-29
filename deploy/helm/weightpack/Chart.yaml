@@ -5,8 +5,8 @@ description: >-
   node, and wpk-control, an OpenAI-compatible gateway that places each
   image on a node already holding its base.
 type: application
-version: 0.1.0
-appVersion: "0.1.0"
+version: 0.1.1
+appVersion: "0.1.1"
 kubeVersion: ">=1.25.0-0"
 home: https://github.com/rizkaitbrik/weightpack
 sources:
