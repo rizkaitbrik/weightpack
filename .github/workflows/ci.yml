@@ -94,8 +94,15 @@ jobs:
       - name: wpk doctor
         run: |
           $wpk = "$env:LOCALAPPDATA\Programs\Weightpack\bin\wpk.exe"
-          & $wpk service status
-          for ($i = 0; $i -lt 60; $i++) {
+          & uv tool list
+          $status = & $wpk service status
+          $status
+          if ("$status" -match 'not (installed|registered)') {
+            # The silent installer hides why; run the step again to show it.
+            $env:Path = "$(& uv tool dir --bin);$env:Path"
+            & $wpk service install --wpkd "$env:LOCALAPPDATA\Programs\Weightpack\bin\wpkd.exe"
+          }
+          for ($i = 0; $i -lt 24; $i++) {
             & $wpk doctor
             if ($LASTEXITCODE -eq 0) { exit 0 }
             Start-Sleep -Seconds 5
