@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/rizkaitbrik/weightpack/libs/go/api"
 	"github.com/rizkaitbrik/weightpack/libs/go/spec"
@@ -69,7 +68,7 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk build: %v\n", err)
+		printErr(stderr, "build", err)
 		return 1
 	}
 
@@ -77,13 +76,13 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	res, err := client().Build(ctx, api.BuildRequest{Weightfile: abs, Tags: tags, NoCache: *noCache}, printEvent(stdout, stderr))
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk build: %v\n", err)
+		printErr(stderr, "build", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Built %s: %d blobs, %s (%s new)\n",
+	printDone(stdout, "Built", "%s: %d blobs, %s (%s new)",
 		res.Manifest.Digest, res.Blobs, api.FormatSize(res.Size), api.FormatSize(res.NewBytes))
 	for _, t := range res.Tags {
-		fmt.Fprintf(stdout, "Tagged %s\n", t)
+		printDone(stdout, "Tagged", "%s", t)
 	}
 	return 0
 }
@@ -95,10 +94,10 @@ func runImages(args []string, stdout, stderr io.Writer) int {
 	}
 	images, err := client().Images(context.Background())
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk images: %v\n", err)
+		printErr(stderr, "images", err)
 		return 1
 	}
-	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	tw := newTable(stdout)
 	fmt.Fprintln(tw, "REF\tDIGEST\tARCH\tLAYERS\tSIZE")
 	for _, img := range images {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\n", img.Ref, shortDigest(img.Digest), img.Arch, img.Layers, api.FormatSize(img.Size))
@@ -114,7 +113,7 @@ func runInspect(args []string, stdout, stderr io.Writer) int {
 	}
 	d, err := client().Inspect(context.Background(), args[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk inspect: %v\n", err)
+		printErr(stderr, "inspect", err)
 		return 1
 	}
 	enc := json.NewEncoder(stdout)
@@ -130,7 +129,7 @@ func runHistory(args []string, stdout, stderr io.Writer) int {
 	}
 	d, err := client().Inspect(context.Background(), args[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk history: %v\n", err)
+		printErr(stderr, "history", err)
 		return 1
 	}
 	type stats struct {
@@ -146,7 +145,7 @@ func runHistory(args []string, stdout, stderr io.Writer) int {
 		per[id].blobs++
 		per[id].size += b.Size
 	}
-	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	tw := newTable(stdout)
 	fmt.Fprintln(tw, "LAYER\tKIND\tPARENT\tDETAIL\tBLOBS\tSIZE\tCHAIN")
 	row := func(id, kind, parent, detail, chain string) {
 		st := per[id]

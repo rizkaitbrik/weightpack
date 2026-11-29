@@ -47,7 +47,7 @@ func runService(args []string, stdout, stderr io.Writer) int {
 	}
 	m, err := serviceManager()
 	if err != nil {
-		fmt.Fprintf(stderr, "wpk service: %v\n", err)
+		printErr(stderr, "service", err)
 		return 1
 	}
 	switch args[0] {
@@ -56,15 +56,15 @@ func runService(args []string, stdout, stderr io.Writer) int {
 	case "uninstall":
 		p, err := m.Uninstall()
 		if err != nil {
-			fmt.Fprintf(stderr, "wpk service uninstall: %v\n", err)
+			printErr(stderr, "service uninstall", err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "Removed %s; wpkd is stopped. The store is untouched.\n", p)
+		printDone(stdout, "Removed", "%s; wpkd is stopped. The store is untouched.", p)
 		return 0
 	case "status":
 		st, err := m.Status()
 		if err != nil {
-			fmt.Fprintf(stderr, "wpk service status: %v\n", err)
+			printErr(stderr, "service status", err)
 			return 1
 		}
 		fmt.Fprintf(stdout, "wpkd service: %s\n", st)
