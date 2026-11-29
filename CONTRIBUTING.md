@@ -47,6 +47,6 @@ npx nx run worker:smoke              # the whole flow on Qwen2.5-0.5B-Instruct a
 
 ## Commits and pull requests
 
-- Write commit messages in the imperative ("Add XOR codec"), with a short body explaining why.
+- Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/), in the imperative ("feat: add XOR codec", "fix(store): keep blobs a tag still reaches"), with a short body explaining why. Releases come from them: when CI passes on main, semantic-release publishes a patch release for `fix:`, a minor one for `feat:` and a major one for a breaking change (`feat!:` or a `BREAKING CHANGE:` footer). `docs:`, `test:`, `ci:`, `chore:` and `refactor:` release nothing.
 - CI must be green: lint, tests and builds for affected projects.
 - By contributing you agree that your work is licensed under the [Apache License 2.0](LICENSE).

@@ -156,8 +156,8 @@ func TestInstallErrors(t *testing.T) {
 	if _, err := m.Render(Spec{Wpkd: "wpkd"}); err == nil {
 		t.Error("a relative wpkd path was accepted")
 	}
-	if _, err := (Manager{OS: "windows"}).Path(); !errors.Is(err, ErrUnsupported) {
-		t.Errorf("windows: %v", err)
+	if _, err := (Manager{OS: "freebsd"}).Path(); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("freebsd: %v", err)
 	}
 }
 

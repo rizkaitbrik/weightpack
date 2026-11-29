@@ -1,10 +1,15 @@
-# GoReleaser builds wpk and wpkd for each target and publishes a GitHub
-# release with the archives, checksums.txt, the worker wheel and the install
-# script. The release workflow builds the wheel first (python/worker/dist).
+# GoReleaser builds wpk and wpkd for each target into dist/: the archives
+# and checksums.txt, which also lists the worker wheel. It publishes nothing:
+# scripts/release.sh runs it as a snapshot with the version semantic-release
+# picked (WPK_VERSION), adds the Windows installer, and semantic-release
+# uploads dist/ to the GitHub release (see .releaserc.json).
 #
-#   go run github.com/goreleaser/goreleaser/v2@latest release --snapshot --clean
+#   WPK_VERSION=0.0.0-dev goreleaser release --snapshot --clean
 version: 2
 project_name: weightpack
+
+snapshot:
+  version_template: "{{ .Env.WPK_VERSION }}"
 
 builds:
   - &binary
@@ -14,12 +19,14 @@ builds:
     env: [CGO_ENABLED=0]
     flags: [-trimpath]
     ldflags: ["-s -w -X main.version={{ .Version }}"]
-    goos: [darwin, linux]
+    goos: [darwin, linux, windows]
     goarch: [amd64, arm64]
     ignore:
       # torch publishes no Intel macOS wheels, so the engine cannot run there.
       - goos: darwin
         goarch: amd64
+      - goos: windows
+        goarch: arm64
   - <<: *binary
     id: wpkd
     main: ./apps/wpkd
@@ -34,6 +41,9 @@ builds:
 archives:
   - ids: [wpk, wpkd, wpk-control]
     formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
     name_template: "weightpack_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files: [LICENSE, README.md, docs/quickstart.md]
 
@@ -41,16 +51,3 @@ checksum:
   name_template: checksums.txt
   extra_files:
     - glob: ./python/worker/dist/*.whl
-
-release:
-  github:
-    owner: rizkaitbrik
-    name: weightpack
-  extra_files:
-    - glob: ./python/worker/dist/*.whl
-    - glob: ./scripts/install.sh
-
-changelog:
-  use: github
-  filters:
-    exclude: ["^Merge "]

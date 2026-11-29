@@ -43,3 +43,16 @@ func TestTableHeaderStyled(t *testing.T) {
 		t.Fatalf("table %q", out.String())
 	}
 }
+
+func TestShortStep(t *testing.T) {
+	for in, want := range map[string]string{
+		"FROM hf://Qwen/Qwen2.5-0.5B-Instruct@7ae557604adf67be50417f59c2c2f167def9a775": "FROM hf://Qwen/Qwen2.5-0.5B-Instruct",
+		"EXPERT python":                     "EXPERT python",
+		"FROM ghcr.io/acme/base@sha256:abc": "FROM ghcr.io/acme/base@sha256:abc",
+		"LAYER a hf://x/y@main":             "LAYER a hf://x/y@main",
+	} {
+		if got := shortStep(in); got != want {
+			t.Errorf("shortStep(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

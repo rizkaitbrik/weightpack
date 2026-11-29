@@ -46,3 +46,81 @@ jobs:
 
       - name: Lint, test and build affected projects
         run: npx nx affected -t lint test build
+
+  # Builds the Windows installer, installs it silently (wpk, wpkd, the worker
+  # with uv, and the wpkd logon task) and checks the daemon with wpk doctor.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Build wpk, wpkd and the worker wheel
+        shell: bash
+        run: |
+          go build -trimpath -ldflags "-X main.version=0.0.0-ci" -o build/bin/ ./apps/wpk ./apps/wpkd
+          sed -i 's/^version = ".*"/version = "0.0.0"/' python/worker/pyproject.toml
+          uv build --wheel --out-dir build/wheel python/worker
+
+      - name: Check the PowerShell install script parses
+        run: |
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\scripts\install.ps1", [ref]$null, [ref]$errs) | Out-Null
+          if ($errs) { $errs; exit 1 }
+
+      - name: Build the installer
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+            $env:Path += ";${env:ProgramFiles(x86)}\NSIS"
+          }
+          makensis /V2 /DVERSION=0.0.0 "/DBINDIR=$PWD\build\bin" "/DWHEEL=$PWD\build\wheel\weightpack_worker-0.0.0-py3-none-any.whl" `
+            /DWHEELNAME=weightpack_worker-0.0.0-py3-none-any.whl "/DOUTFILE=$PWD\build\weightpack_setup.exe" packaging\windows\weightpack.nsi
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Install silently
+        run: |
+          $p = Start-Process -Wait -PassThru build\weightpack_setup.exe -ArgumentList '/S'
+          if ($p.ExitCode -ne 0) { "setup exited $($p.ExitCode)"; exit 1 }
+          $bin = "$env:LOCALAPPDATA\Programs\Weightpack\bin"
+          if (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -notcontains $bin) { "PATH misses $bin"; exit 1 }
+          & "$bin\wpk.exe" version
+
+      - name: wpk doctor
+        run: |
+          $wpk = "$env:LOCALAPPDATA\Programs\Weightpack\bin\wpk.exe"
+          & uv tool list
+          $status = & $wpk service status
+          $status
+          if ("$status" -match 'not (installed|registered)') {
+            # The silent installer hides why; run the step again to show it.
+            $env:Path = "$(& uv tool dir --bin);$env:Path"
+            & $wpk service install --wpkd "$env:LOCALAPPDATA\Programs\Weightpack\bin\wpkd.exe"
+            "the installer did not register the wpkd task"
+            exit 1
+          }
+          for ($i = 0; $i -lt 24; $i++) {
+            & $wpk doctor
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 5
+          }
+          schtasks /Query /TN 'Weightpack\wpkd' /V /FO LIST
+          Get-Content "$env:USERPROFILE\.weightpack\wpkd.log" -ErrorAction SilentlyContinue
+          exit 1
+
+      - name: Uninstall silently
+        if: always()
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Weightpack"
+          if (-not (Test-Path "$dir\uninstall.exe")) { exit 0 }
+          Start-Process -Wait "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir"
+          if (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains "$dir\bin") { "PATH still has $dir\bin"; exit 1 }
+          schtasks /Query /TN 'Weightpack\wpkd' 2>$null
+          if ($LASTEXITCODE -eq 0) { "the wpkd task is still there"; exit 1 }
+          if (Get-Process wpkd -ErrorAction SilentlyContinue) { "wpkd still runs"; exit 1 }
+          exit 0

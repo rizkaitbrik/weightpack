@@ -83,7 +83,16 @@ func main() {
 	flag.IntVar(&c.maxEngines, "max-engines", envInt("WPK_MAX_ENGINES"), "most engine processes to run at once, 0 for no limit ($WPK_MAX_ENGINES)")
 	flag.StringVar(&c.node, "node-name", os.Getenv("WPK_NODE_NAME"), "this machine's name for a control plane ($WPK_NODE_NAME, default the hostname)")
 	flag.StringVar(&c.insecure, "insecure-registries", os.Getenv("WPK_INSECURE_REGISTRIES"), "comma-separated registries (host[:port]) to reach over plain HTTP, as Docker's insecure-registries ($WPK_INSECURE_REGISTRIES)")
+	logFile := flag.String("log", "", "append wpkd's and the worker's output to this file instead of stderr, for services with no console")
 	flag.Parse()
+	if *logFile != "" {
+		f, err := os.OpenFile(*logFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "wpkd: %v\n", err)
+			os.Exit(1)
+		}
+		os.Stdout, os.Stderr = f, f
+	}
 	c.workerCmd = strings.Fields(*workerCmd)
 	c.engines = map[string][]string{serving.EngineReference: strings.Fields(*refCmd), serving.EngineVLLM: strings.Fields(*vllmCmd)}
 
