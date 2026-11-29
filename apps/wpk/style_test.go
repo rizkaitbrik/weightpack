@@ -2,9 +2,18 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
+
+// TestMain clears the variables that force colour (Nx and CI set
+// FORCE_COLOR), so the tests see plain output.
+func TestMain(m *testing.M) {
+	os.Unsetenv("FORCE_COLOR")
+	os.Unsetenv("CLICOLOR_FORCE")
+	os.Exit(m.Run())
+}
 
 func TestStyleIsPlainUnlessForced(t *testing.T) {
 	t.Setenv("FORCE_COLOR", "")
