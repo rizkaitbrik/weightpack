@@ -46,6 +46,8 @@ archives:
         formats: [zip]
     name_template: "weightpack_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files: [LICENSE, README.md, docs/quickstart.md]
+    # wpk-control is built for Linux only, so Linux archives hold one more.
+    allow_different_binary_count: true
 
 checksum:
   name_template: checksums.txt

@@ -47,6 +47,32 @@ jobs:
       - name: Lint, test and build affected projects
         run: npx nx affected -t lint test build
 
+  # Builds every release file as the Release workflow does, publishing
+  # nothing, so a broken release build fails here rather than on main.
+  release-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - uses: astral-sh/setup-uv@v7
+
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          install-only: true
+
+      - name: Install NSIS
+        run: sudo apt-get update -q && sudo apt-get install -yq nsis
+
+      - name: Build the release files
+        run: scripts/release.sh 0.0.0
+
   # Builds the Windows installer, installs it silently (wpk, wpkd, the worker
   # with uv, and the wpkd logon task) and checks the daemon with wpk doctor.
   windows:
