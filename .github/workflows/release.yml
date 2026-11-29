@@ -1,0 +1,114 @@
+# Releases main after CI passes. semantic-release reads the Conventional
+# Commits since the last tag: fix: makes a patch release, feat: a minor one,
+# a breaking change (feat!: or BREAKING CHANGE:) a major one, and anything
+# else no release. It runs scripts/release.sh to build the files, tags the
+# commit v<version> and publishes a GitHub release with notes from the
+# commits. The images job then pushes the container images the Helm chart
+# runs.
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - uses: astral-sh/setup-uv@v7
+
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          install-only: true
+
+      - name: Install NSIS
+        run: sudo apt-get update -q && sudo apt-get install -yq nsis
+
+      # semantic-release and its plugins stay out of package.json: they run
+      # only here, on their own Node version.
+      - name: Install semantic-release
+        run: |
+          npm install --prefix "$RUNNER_TEMP/semrel" --no-fund --no-audit \
+            semantic-release@26 @semantic-release/exec@7 conventional-changelog-conventionalcommits@10
+          echo "NODE_PATH=$RUNNER_TEMP/semrel/node_modules" >> "$GITHUB_ENV"
+
+      - name: Release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: '"$RUNNER_TEMP/semrel/node_modules/.bin/semantic-release"'
+
+  images:
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cpu, control, cuda]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      # vLLM's base image alone is larger than a runner's free disk.
+      - name: Free disk space
+        if: matrix.target == 'cuda'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: ${{ matrix.target }}
+          build-args: VERSION=${{ needs.release.outputs.version }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:v${{ needs.release.outputs.version }}-${{ matrix.target }}
+            ghcr.io/${{ github.repository }}:latest-${{ matrix.target }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.release.outputs.version }}
